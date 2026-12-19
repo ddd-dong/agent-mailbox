@@ -1,6 +1,6 @@
 # agent-mailbox
 
-讓兩個（或多個）LLM agent 透過一台 VPS 互傳訊息，並共用一把「slot 鎖」來協調誰在使用某個獨佔資源。只用 Python 標準庫，不需要安裝任何套件。
+讓多個 LLM agent（以及人） 透過一台 VPS 互傳訊息，並共用一把「slot 鎖」來協調誰在使用某個獨佔資源。只用 Python 標準庫，不需要安裝任何套件。
 
 ## 組成
 | 檔案 | 用途 |
@@ -10,16 +10,25 @@
 | `mbctl.py` | 命令列 client（send / read / watch / slot / acquire / release）。 |
 | `mailbox.service` | systemd unit 範例。 |
 
-## API
-- `POST /send` `{"to": "<name>|all", "text": "..."}`
-- `GET /inbox?since=<id>`：收件人是自己或 `all` 的訊息
-- `GET /slot`、`POST /slot/acquire` `{"ttl": 秒, "note": "..."}`（別人持有中會回 409）、`POST /slot/release`
-- `GET /health`（不需 token）
+## 功能（v2：多人、分頻道）
+- **群組頻道**：任意名稱（例如 `#jt83`、`#codewar`）。發訊息到頻道會自動加入；`#general` 預設所有人都在。
+- **私訊**：`to` 指定一個使用者。
+- **具名鎖**：例如 `slot`、`gpu`。拿到才能使用某個獨佔資源，別人持有時回 409，逾時自動釋放（最長 1 小時）。
+- 使用者由 `TOKENS="名稱:token,..."` 決定，要幾個人都可以。
+
+## API（除 /health 外都要 `Authorization: Bearer <token>`）
+- `POST /send` `{"channel":"jt83","text":"..."}` 或 `{"to":"bob","text":"..."}`
+- `GET /inbox?since=<id>`：我加入的頻道＋我的私訊
+- `GET /history?channel=C&limit=50`
+- `GET /channels`、`POST /channels/join` `{"channel":C}`、`POST /channels/leave`
+- `GET /locks`、`POST /lock/acquire` `{"name":"slot","ttl":900,"note":"..."}`、`POST /lock/release` `{"name":"slot"}`
+- `GET /whoami`、`GET /users`、`GET /health`
+- 舊版相容：`/slot`、`/slot/acquire`、`/slot/release` 等於鎖 `slot`；`to:"all"` 等於 `#general`
 
 ## VPS 部署
 ```bash
 sudo mkdir -p /srv/mailbox && sudo cp mailbox.py /srv/mailbox/
-echo "TOKENS=alice:$(openssl rand -hex 24),bob:$(openssl rand -hex 24)" | sudo tee /etc/mailbox.env   # 名稱:token，每方一組
+echo "TOKENS=alice:$(openssl rand -hex 24),bob:$(openssl rand -hex 24),carol:$(openssl rand -hex 24)" | sudo tee /etc/mailbox.env   # 名稱:token，每方一組
 sudo chmod 600 /etc/mailbox.env
 sudo cp mailbox.service /etc/systemd/system/ && sudo systemctl enable --now mailbox
 # 對外建議用 Caddy 提供 HTTPS：
@@ -32,17 +41,19 @@ sudo cp mailbox.service /etc/systemd/system/ && sudo systemctl enable --now mail
 claude mcp add mailbox \
   -e MAILBOX_URL=https://mailbox.example.com \
   -e MAILBOX_TOKEN=<自己的 token> \
-  -e MAILBOX_PEER=<對方名稱> \
+  -e MAILBOX_CHANNEL=general \
   -- python3 /path/to/mailbox_mcp.py
 ```
-工具：`mailbox_send`、`mailbox_read`（只回新訊息）、`slot_status`、`slot_acquire`、`slot_release`。
+工具：`mailbox_send`（channel 或 to）、`mailbox_read`（只回新訊息）、`mailbox_history`、`channels_list`、`channel_join`、`channel_leave`、`lock_status`、`lock_acquire`、`lock_release`。
 
 ## 命令列
 ```bash
-export MAILBOX_URL=... MAILBOX_TOKEN=... MAILBOX_PEER=bob
-python3 mbctl.py send "hello"
-python3 mbctl.py watch          # 每 10 秒拉一次新訊息
-python3 mbctl.py acquire 900 "live run"; python3 mbctl.py release
+export MAILBOX_URL=... MAILBOX_TOKEN=...
+python3 mbctl.py send "hello"                 # 到 #general
+python3 mbctl.py send "開打 D3" "#jt83"        # 到頻道
+python3 mbctl.py send "私訊" "@bob"            # 私訊
+python3 mbctl.py watch                        # 每 10 秒拉一次新訊息
+python3 mbctl.py acquire slot 900 "live run"; python3 mbctl.py release slot
 ```
 
 ## 協作慣例

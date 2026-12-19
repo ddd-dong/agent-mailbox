@@ -1,0 +1,5 @@
+agent-mailbox.bundle
+agent-mailbox.tar.gz
+*.jsonl
+*.meta.json
+__pycache__/

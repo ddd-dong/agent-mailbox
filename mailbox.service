@@ -9,5 +9,6 @@ Restart=always
 DynamicUser=yes
 StateDirectory=mailbox
 Environment=DB=/var/lib/mailbox/mailbox.jsonl
+Environment=META=/var/lib/mailbox/meta.json
 [Install]
 WantedBy=multi-user.target
