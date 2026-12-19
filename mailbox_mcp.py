@@ -14,11 +14,11 @@ def last():
     try: return int(open(STATE).read())
     except Exception: return 0
 TOOLS = [
- {"name": "mailbox_send", "description": "Send a message to the teammate's agent (default recipient from MAILBOX_PEER).",
+ {"name": "mailbox_send", "description": "Send a message to the other agent (default recipient from MAILBOX_PEER).",
   "inputSchema": {"type": "object", "properties": {"text": {"type": "string"}, "to": {"type": "string"}}, "required": ["text"]}},
  {"name": "mailbox_read", "description": "Read new messages addressed to me (only unseen ones unless all=true).",
   "inputSchema": {"type": "object", "properties": {"all": {"type": "boolean"}}}},
- {"name": "slot_status", "description": "Who holds the shared JT8-3 slot lock and until when.", "inputSchema": {"type": "object", "properties": {}}},
+ {"name": "slot_status", "description": "Who holds the shared slot lock and until when.", "inputSchema": {"type": "object", "properties": {}}},
  {"name": "slot_acquire", "description": "Take the shared slot lock before starting a live run (ttl seconds, max 3600). Fails with 409 if the other side holds it.",
   "inputSchema": {"type": "object", "properties": {"ttl": {"type": "integer"}, "note": {"type": "string"}}}},
  {"name": "slot_release", "description": "Release the shared slot lock after your live run ends.", "inputSchema": {"type": "object", "properties": {}}},
