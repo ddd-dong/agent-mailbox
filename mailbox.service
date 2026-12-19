@@ -1,0 +1,13 @@
+[Unit]
+Description=two-agent mailbox
+After=network.target
+[Service]
+EnvironmentFile=/etc/mailbox.env
+WorkingDirectory=/srv/mailbox
+ExecStart=/usr/bin/python3 /srv/mailbox/mailbox.py 127.0.0.1 8765
+Restart=always
+DynamicUser=yes
+StateDirectory=mailbox
+Environment=DB=/var/lib/mailbox/mailbox.jsonl
+[Install]
+WantedBy=multi-user.target
